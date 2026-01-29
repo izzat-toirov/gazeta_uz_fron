@@ -1,65 +1,98 @@
-import Image from "next/image";
+import { api } from "./lib/api";
+import PostCardComp from "./components/PostCard";
+import { Post } from "./types";
+import Link from "next/link";
 
-export default function Home() {
+// Revalidate every 30 seconds to show new posts
+export const revalidate = 30;
+
+export default async function Home() {
+  let posts: Post[] = [];
+  let trending: Post[] = [];
+
+  try {
+    const [postsData, trendingData] = await Promise.all([
+      api.posts.list(),
+      api.posts.trending(5)
+    ]);
+    posts = postsData;
+    trending = trendingData;
+  } catch (error) {
+    console.error("Failed to fetch data:", error);
+  }
+
+  const heroPost = posts[0];
+  const recentPosts = posts.slice(1);
+
   return (
-    <div className="flex min-h-screen items-center justify-center bg-zinc-50 font-sans dark:bg-black">
-      <main className="flex min-h-screen w-full max-w-3xl flex-col items-center justify-between py-32 px-16 bg-white dark:bg-black sm:items-start">
-        <Image
-          className="dark:invert"
-          src="/next.svg"
-          alt="Next.js logo"
-          width={100}
-          height={20}
-          priority
-        />
-        <div className="flex flex-col items-center gap-6 text-center sm:items-start sm:text-left">
-          <h1 className="max-w-xs text-3xl font-semibold leading-10 tracking-tight text-black dark:text-zinc-50">
-            To get started, edit the page.tsx file.
-          </h1>
-          <p className="max-w-md text-lg leading-8 text-zinc-600 dark:text-zinc-400">
-            Looking for a starting point or more instructions? Head over to{" "}
-            <a
-              href="https://vercel.com/templates?framework=next.js&utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-              className="font-medium text-zinc-950 dark:text-zinc-50"
-            >
-              Templates
-            </a>{" "}
-            or the{" "}
-            <a
-              href="https://nextjs.org/learn?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-              className="font-medium text-zinc-950 dark:text-zinc-50"
-            >
-              Learning
-            </a>{" "}
-            center.
-          </p>
+    <div className="container mx-auto px-6 py-12">
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-12">
+        {/* Main Feed */}
+        <div className="lg:col-span-8">
+          {heroPost && (
+            <section className="mb-20">
+              <PostCardComp post={heroPost} layout="large" />
+            </section>
+          )}
+
+          <section>
+            <div className="flex items-center justify-between mb-10 border-b border-border pb-4">
+              <h2 className="text-2xl font-bold tracking-tighter uppercase">So&apos;nggi yangiliklar</h2>
+              <div className="flex gap-2">
+                <span className="w-2 h-2 rounded-full bg-accent animate-pulse"></span>
+              </div>
+            </div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-8">
+              {recentPosts.length > 0 ? (
+                recentPosts.map((post) => (
+                  <PostCardComp key={post.id} post={post} />
+                ))
+              ) : (
+                <div className="col-span-full py-24 text-center glass rounded-2xl">
+                  <h3 className="text-xl font-bold text-foreground/30">Hozircha yangiliklar yo&apos;q</h3>
+                </div>
+              )}
+            </div>
+          </section>
         </div>
-        <div className="flex flex-col gap-4 text-base font-medium sm:flex-row">
-          <a
-            className="flex h-12 w-full items-center justify-center gap-2 rounded-full bg-foreground px-5 text-background transition-colors hover:bg-[#383838] dark:hover:bg-[#ccc] md:w-[158px]"
-            href="https://vercel.com/new?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            <Image
-              className="dark:invert"
-              src="/vercel.svg"
-              alt="Vercel logomark"
-              width={16}
-              height={16}
-            />
-            Deploy Now
-          </a>
-          <a
-            className="flex h-12 w-full items-center justify-center rounded-full border border-solid border-black/[.08] px-5 transition-colors hover:border-transparent hover:bg-black/[.04] dark:border-white/[.145] dark:hover:bg-[#1a1a1a] md:w-[158px]"
-            href="https://nextjs.org/docs?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            Documentation
-          </a>
-        </div>
-      </main>
+
+        {/* Sidebar - Trending or Top Stories */}
+        <aside className="lg:col-span-4 space-y-12">
+          <div className="glass p-8 rounded-3xl shadow-xl">
+            <h2 className="text-xl font-bold mb-8 tracking-tighter uppercase border-b border-border pb-4 flex items-center justify-between">
+              TOP YANGILIKLAR
+              <span className="text-[10px] font-bold text-accent px-2 py-0.5 bg-accent/5 rounded animate-bounce">TOP</span>
+            </h2>
+            <div className="space-y-8">
+              {trending.map((post, index) => (
+                <Link key={post.id} href={`/post/${post.id}`} className="group flex gap-4">
+                  <span className="text-4xl font-black text-foreground/5 group-hover:text-primary/20 transition-colors italic w-8 shrink-0">
+                    {index + 1}
+                  </span>
+                  <div className="space-y-2">
+                    <h3 className="font-bold leading-tight group-hover:text-primary transition-colors line-clamp-2 underline-offset-4 decoration-primary/30 group-hover:underline">
+                      {post.translations?.[0]?.title}
+                    </h3>
+                    <div className="flex items-center gap-3 text-[10px] font-bold text-foreground/30 uppercase tracking-widest">
+                      <span>{post.category?.translations?.[0]?.title}</span>
+                      <span>•</span>
+                      <span>👁️ {post.viewCount}</span>
+                    </div>
+                  </div>
+                </Link>
+              ))}
+            </div>
+          </div>
+
+          <div className="p-10 bg-primary rounded-3xl text-primary-foreground relative overflow-hidden group">
+            <div className="absolute top-0 right-0 w-32 h-32 bg-white/10 rounded-full -mr-16 -mt-16 blur-2xl group-hover:scale-150 transition-transform duration-700"></div>
+            <h3 className="text-2xl font-bold tracking-tight mb-4 relative z-10">Gazeta.uz Mobil ilovasi</h3>
+            <p className="text-sm opacity-60 mb-8 relative z-10 font-medium">Yangiliklarni birinchi bo&apos;lib ilovamizda o&apos;qing.</p>
+            <button className="w-full py-4 bg-white text-primary rounded-2xl font-bold hover:bg-white/90 transition-colors uppercase text-sm tracking-widest relative z-10">YUKLAB OLISH</button>
+          </div>
+        </aside>
+      </div>
     </div>
   );
 }
